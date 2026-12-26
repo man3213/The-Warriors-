@@ -127,7 +127,7 @@ class LauncherViewModel(private val repo: LauncherRepository) : ViewModel() {
             "battery" -> current.copy(
                 resolution = "480x272",
                 frameskip = "auto",
-                targetFps = 30,
+                targetFps = 0,
                 renderingMode = "Skip buffer effects",
                 linearFilter = false,
                 hardwareTransform = true,
@@ -142,7 +142,7 @@ class LauncherViewModel(private val repo: LauncherRepository) : ViewModel() {
             "sharp" -> current.copy(
                 resolution = "960x544",
                 frameskip = "auto",
-                targetFps = 30,
+                targetFps = 60,
                 renderingMode = "Buffered rendering",
                 linearFilter = true,
                 hardwareTransform = true,
@@ -157,7 +157,7 @@ class LauncherViewModel(private val repo: LauncherRepository) : ViewModel() {
             else -> current.copy( // balanced (optimal anti-delay & anti-gremesek)
                 resolution = "480x272",
                 frameskip = "auto",
-                targetFps = 30,
+                targetFps = 0,
                 renderingMode = "Buffered rendering",
                 linearFilter = true,
                 hardwareTransform = true,
@@ -172,9 +172,9 @@ class LauncherViewModel(private val repo: LauncherRepository) : ViewModel() {
         }
         saveSettings(updated)
         val label = when (preset) {
-            "battery" -> "Preset Hemat (30 FPS • Audio Stabil) diterapkan"
-            "sharp" -> "Preset Tajam (2x HD • 30 FPS • Low Delay) diterapkan"
-            else -> "Preset Optimal Lancar (30 FPS Normal • Seimbang) diterapkan"
+            "battery" -> "Preset Hemat (Auto FPS Normal • Audio Stabil) diterapkan"
+            "sharp" -> "Preset Tajam (2x HD • 60 FPS • Low Delay) diterapkan"
+            else -> "Preset Optimal Lancar (Auto FPS • Seimbang) diterapkan"
         }
         _uiState.update { it.copy(statusMessage = label) }
     }

@@ -805,32 +805,33 @@ fun GraphicsTab(
         }
 
         item {
+            val fpsSubtitle = when (settings.targetFps) {
+                45 -> "Seimbang antara halus & ringan (kecepatan game tetap normal 1x)."
+                60 -> "Target 60 FPS penuh dengan kecepatan normal 1x dan auto-frameskip darurat."
+                else -> "Auto (Normal 1x): kecepatan game & efek suara normal seperti aslinya."
+            }
             SettingSectionCard(
-                title = "Target FPS (Dikunci 30 FPS)",
-                subtitle = "The Warriors PSP asli berjalan di 30 FPS. Dikunci otomatis agar gerakan halus, suara pas, dan tidak dipercepat 2x."
+                title = "Target FPS (Auto / 45 / 60)",
+                subtitle = fpsSubtitle
             ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = WarriorsCrimsonContainer,
-                    border = BorderStroke(1.dp, WarriorsCrimsonBorder),
-                    modifier = Modifier.testTag("fps_locked_30_badge")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = null,
-                            tint = WarriorsCrimsonBright,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "30 FPS Bawaan PSP • Kecepatan Normal 1x",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = BoneTextPrimary,
-                            fontWeight = FontWeight.SemiBold
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        0 to "Auto",
+                        45 to "45 Halus",
+                        60 to "60 Maks"
+                    ).forEach { (fps, label) ->
+                        FilterChip(
+                            selected = settings.targetFps == fps,
+                            onClick = { onSave(settings.copy(targetFps = fps)) },
+                            label = { Text(label) },
+                            colors = chipColors,
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = settings.targetFps == fps,
+                                borderColor = CarbonOutline,
+                                selectedBorderColor = WarriorsCrimson
+                            ),
+                            modifier = Modifier.testTag("fps_option_$fps")
                         )
                     }
                 }
