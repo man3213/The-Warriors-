@@ -1,0 +1,8 @@
+{
+  "name": "The Warriors",
+  "description": "ARM64 PSP game launcher khusus The Warriors dengan optimasi audio anti-gremesek dan dukungan gamepad.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

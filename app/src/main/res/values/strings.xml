@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">The Warriors</string>
+    <string name="app_subtitle">ARM64 PSP Launcher • Coney Island Edition</string>
+    <string name="tab_games">Play</string>
+    <string name="tab_graphics">Grafik</string>
+    <string name="tab_drivers">Driver</string>
+    <string name="tab_gamepad">Gamepad</string>
+    <string name="action_add_game">Pilih File The Warriors (.iso / .cso)</string>
+    <string name="action_play">MAIN</string>
+    <string name="action_play_now">MAIN SEKARANG</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_delete">Hapus</string>
+    <string name="action_resume">Lanjut Main</string>
+    <string name="action_exit_launcher">Keluar ke Launcher</string>
+    <string name="action_save_state">Simpan</string>
+    <string name="action_load_state">Muat</string>
+    <string name="action_reset_game">Reset Game</string>
+    <string name="action_import_driver">Import Custom Driver (.zip / .adpkg)</string>
+    <string name="empty_games_title">File The Warriors Belum Dimuat</string>
+    <string name="empty_games_desc">Launcher khusus ini terkunci hanya untuk The Warriors PSP (ULUS-10213 / ULES-00483). File game lain otomatis ditolak.</string>
+    <string name="engine_missing_title">Core PPSSPP Belum Terpasang di Build Ini</string>
+    <string name="engine_missing_desc">Push proyek ini ke GitHub agar GitHub Actions otomatis mengunduh libppsspp_libretro.so (arm64-v8a), aset PPSSPP.zip, dan merakit libretrobridge.so menjadi APK The Warriors siap main.</string>
+    <string name="cd_app_logo">Logo The Warriors</string>
+    <string name="cd_game_cover">Poster game PSP The Warriors</string>
+    <string name="cd_background">Latar artwork The Warriors</string>
+    <string name="cd_menu">Menu emulasi</string>
+</resources>
