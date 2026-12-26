@@ -806,19 +806,17 @@ fun GraphicsTab(
 
         item {
             val fpsSubtitle = when (settings.targetFps) {
-                30 -> "Terkunci 30 FPS stabil & dingin — cocok saat tawuran ramai banyak karakter."
-                45 -> "Seimbang antara halus & ringan (paling presisi di layar 90 Hz / 120 Hz)."
-                60 -> "Target 60 FPS penuh dengan auto-frameskip darurat saat adegan berat."
-                else -> "Auto: target 60 FPS, sesuaikan frameskip otomatis saat kerumunan gang ramai."
+                45 -> "Seimbang antara halus & ringan (kecepatan game tetap normal 1x)."
+                60 -> "Target 60 FPS penuh dengan kecepatan normal 1x dan auto-frameskip darurat."
+                else -> "Auto (Normal 1x): kecepatan game & efek suara normal seperti aslinya."
             }
             SettingSectionCard(
-                title = "Target FPS (30 / 45 / 60)",
+                title = "Target FPS (Auto / 45 / 60)",
                 subtitle = fpsSubtitle
             ) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                         0 to "Auto",
-                        30 to "30 Stabil",
                         45 to "45 Halus",
                         60 to "60 Maks"
                     ).forEach { (fps, label) ->

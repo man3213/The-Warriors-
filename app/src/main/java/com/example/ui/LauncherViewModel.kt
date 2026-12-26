@@ -127,7 +127,7 @@ class LauncherViewModel(private val repo: LauncherRepository) : ViewModel() {
             "battery" -> current.copy(
                 resolution = "480x272",
                 frameskip = "auto",
-                targetFps = 30,
+                targetFps = 0,
                 renderingMode = "Skip buffer effects",
                 linearFilter = false,
                 hardwareTransform = true,
@@ -172,7 +172,7 @@ class LauncherViewModel(private val repo: LauncherRepository) : ViewModel() {
         }
         saveSettings(updated)
         val label = when (preset) {
-            "battery" -> "Preset Hemat (30 FPS • Audio Stabil) diterapkan"
+            "battery" -> "Preset Hemat (Auto FPS Normal • Audio Stabil) diterapkan"
             "sharp" -> "Preset Tajam (2x HD • 60 FPS • Low Delay) diterapkan"
             else -> "Preset Optimal Lancar (Auto FPS • Seimbang) diterapkan"
         }

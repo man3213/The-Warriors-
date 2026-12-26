@@ -176,7 +176,7 @@ class EmulationActivity : ComponentActivity() {
         val resolution = intent.getStringExtra(EXTRA_RESOLUTION) ?: "480x272"
         val frameskip = intent.getStringExtra(EXTRA_FRAMESKIP) ?: "auto"
         val initialTargetFps = intent.getIntExtra(EXTRA_TARGET_FPS, 0).let {
-            if (it in setOf(0, 30, 45, 60)) it else 0
+            if (it in setOf(0, 45, 60)) it else 0
         }
         val initialAudioMode = intent.getIntExtra(EXTRA_AUDIO_MODE, LibretroNative.AUDIO_MODE_BALANCED).coerceIn(0, 2)
         activeTargetFps = initialTargetFps
@@ -270,15 +270,15 @@ class EmulationActivity : ComponentActivity() {
                         else -> "medium"
                     }
                 )
-                LibretroNative.setCoreVar("ppsspp_sound_speedhack", "enabled")
+                LibretroNative.setCoreVar("ppsspp_sound_speedhack", "disabled")
                 LibretroNative.setCoreVar(
                     "ppsspp_rendering_mode",
                     if (renderingMode.contains("skip", ignoreCase = true)) "nonbuffered" else "buffered"
                 )
                 LibretroNative.setCoreVar("ppsspp_internal_resolution", resolution)
                 LibretroNative.setCoreVar("ppsspp_frameskiptype", "number of frames")
-                LibretroNative.setCoreVar("ppsspp_frameskip", if (initialTargetFps == 30) "1" else parsedBaseFs.toString())
-                LibretroNative.setCoreVar("ppsspp_auto_frameskip", if (initialTargetFps == 30) "disabled" else if (isAutoFs || frameskip != "0") "enabled" else "disabled")
+                LibretroNative.setCoreVar("ppsspp_frameskip", parsedBaseFs.toString())
+                LibretroNative.setCoreVar("ppsspp_auto_frameskip", if (isAutoFs || frameskip != "0") "enabled" else "disabled")
                 LibretroNative.setCoreVar("ppsspp_io_timing_method", "fast")
                 LibretroNative.setCoreVar("ppsspp_separate_io_thread", "enabled")
                 LibretroNative.setCoreVar("ppsspp_cache_iso", if (safeCacheIso) "enabled" else "disabled")
@@ -516,12 +516,10 @@ class EmulationActivity : ComponentActivity() {
                     ) {
                         if (showFps && engineRunning) {
                             val fpsHealthy = when (targetFpsState) {
-                                30 -> currentFps >= 26
                                 45 -> currentFps >= 39
                                 else -> currentFps >= 50
                             }
                             val fpsLabel = when (targetFpsState) {
-                                30 -> "$currentFps/30 FPS"
                                 45 -> "$currentFps/45 FPS"
                                 else -> "$currentFps FPS"
                             }
@@ -607,7 +605,7 @@ class EmulationActivity : ComponentActivity() {
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        listOf(0 to "Auto", 30 to "30", 45 to "45", 60 to "60").forEach { (fps, label) ->
+                                        listOf(0 to "Auto", 45 to "45", 60 to "60").forEach { (fps, label) ->
                                             FilterChip(
                                                 selected = targetFpsState == fps,
                                                 onClick = {
@@ -853,11 +851,7 @@ class EmulationActivity : ComponentActivity() {
     private fun applySurfaceFrameRate(holder: SurfaceHolder, targetFps: Int) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
-                val desiredRate = when (targetFps) {
-                    30 -> 30f
-                    45 -> 45f
-                    else -> 60f
-                }
+                val desiredRate = if (targetFps == 45) 45f else 60f
                 holder.surface.setFrameRate(
                     desiredRate,
                     Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE

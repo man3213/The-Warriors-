@@ -40,7 +40,7 @@ data class DeviceHardwareProfile(
             DeviceTier.LOW -> current.copy(
                 resolution = "480x272",
                 frameskip = "auto",
-                targetFps = 30,
+                targetFps = 0,
                 renderingMode = "Skip buffer effects",
                 linearFilter = false,
                 hardwareTransform = true,
@@ -54,7 +54,7 @@ data class DeviceHardwareProfile(
                 audioMode = LibretroNative.AUDIO_MODE_STABLE
             )
             DeviceTier.BALANCED -> current.copy(
-                resolution = "480x272", // 1x native with crisp bilinear gives locked 30-60 FPS on Helio G100 / Mali-G57!
+                resolution = "480x272", // 1x native with crisp bilinear gives locked normal 1x speed on Helio G100 / Mali-G57!
                 frameskip = "auto",
                 targetFps = 0,
                 renderingMode = "Buffered rendering",

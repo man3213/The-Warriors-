@@ -435,7 +435,7 @@ namespace {
     std::atomic<bool> g_linear_filter{true};
     std::atomic<int> g_fbo_max_w{480};
     std::atomic<int> g_fbo_max_h{272};
-    std::atomic<int> g_target_fps{0};         // 0=Auto (Sesuaikan), 30, 45, 60
+    std::atomic<int> g_target_fps{0};         // 0=Auto (Normal 1x), 45, 60
     std::atomic<float> g_display_hz{60.0f};
     std::atomic<bool> g_swap_interval_dirty{true};
     std::atomic<bool> g_target_fps_dirty{true};
@@ -470,7 +470,8 @@ namespace {
     bool g_presented_this_call = false;
 
     // GL-thread pacing & adaptive crowded-scene governor state
-    constexpr int64_t PSP_EMU_TICK_NS = 16683350LL; // ~59.94 Hz PSP native timing
+    constexpr int64_t DEFAULT_PSP_EMU_TICK_NS = 16683350LL; // ~59.94 Hz PSP native timing
+    std::atomic<int64_t> g_emu_tick_ns{DEFAULT_PSP_EMU_TICK_NS};
     int g_active_swap_interval = 1;
     bool g_clock_ready = false;
     std::chrono::steady_clock::time_point g_last_tick_time{};
@@ -650,11 +651,7 @@ namespace {
     }
 
     int compute_desired_swap_interval(int targetFps, float displayHz) {
-        if (targetFps == 30) {
-            if (displayHz >= 110.0f && displayHz <= 130.0f) return 4;
-            if (displayHz >= 85.0f && displayHz <= 95.0f) return 3;
-            if (displayHz >= 55.0f && displayHz <= 65.0f) return 2;
-        } else if (targetFps == 45) {
+        if (targetFps == 45) {
             if (displayHz >= 85.0f && displayHz <= 95.0f) return 2;
         } else if (targetFps == 60 || targetFps == 0) {
             if (displayHz >= 110.0f && displayHz <= 130.0f) return 2;
@@ -665,11 +662,7 @@ namespace {
     void apply_target_fps_vars_locked() {
         int target = g_target_fps.load(std::memory_order_relaxed);
         set_core_var_resolved_locked("ppsspp_frameskiptype", "number of frames");
-        if (target == 30) {
-            g_gov_frameskip = 1;
-            set_core_var_resolved_locked("ppsspp_frameskip", "1");
-            set_core_var_resolved_locked("ppsspp_auto_frameskip", "disabled");
-        } else if (target == 45) {
+        if (target == 45) {
             g_gov_frameskip = 2;
             set_core_var_resolved_locked("ppsspp_frameskip", "2");
             set_core_var_resolved_locked("ppsspp_auto_frameskip", "enabled");
@@ -678,10 +671,10 @@ namespace {
             set_core_var_resolved_locked("ppsspp_frameskip", "2");
             set_core_var_resolved_locked("ppsspp_auto_frameskip", "enabled");
         } else {
-            // Auto (Sesuaikan): respect user frameskip while allowing up to 2+ skips in heavy crowds
+            // Auto (Normal 1x): respect user frameskip while allowing auto skips in heavy crowds
             bool autoOn = g_base_auto_fs.load(std::memory_order_relaxed);
             int baseFs = g_base_frameskip.load(std::memory_order_relaxed);
-            int effFs = autoOn ? std::max(2, baseFs) : baseFs;
+            int effFs = autoOn ? std::max(1, baseFs) : baseFs;
             g_gov_frameskip = effFs;
             set_core_var_resolved_locked("ppsspp_frameskip", std::to_string(effFs));
             set_core_var_resolved_locked("ppsspp_auto_frameskip", autoOn ? "enabled" : "disabled");
@@ -1122,7 +1115,7 @@ RETRO_JNI(void, updateDisplayOptions)(JNIEnv*, jobject, jint aspectMode, jboolea
 }
 
 RETRO_JNI(void, setTargetFps)(JNIEnv*, jobject, jint targetFps, jfloat displayHz) {
-    int safeFps = (targetFps == 30 || targetFps == 45 || targetFps == 60) ? targetFps : 0;
+    int safeFps = (targetFps == 45 || targetFps == 60) ? targetFps : 0;
     float safeHz = (displayHz >= 40.0f && displayHz <= 240.0f) ? displayHz : 60.0f;
     g_target_fps.store(safeFps, std::memory_order_relaxed);
     g_display_hz.store(safeHz, std::memory_order_relaxed);
@@ -1238,14 +1231,17 @@ RETRO_JNI(jboolean, onSurfaceCreated)(JNIEnv*, jobject) {
     }
 
     double sampleRate = 44100.0;
+    double coreFps = 59.94;
     if (p_retro_get_system_av_info) {
         struct retro_system_av_info av = {};
         p_retro_get_system_av_info(&av);
         if (av.timing.sample_rate > 8000.0) sampleRate = av.timing.sample_rate;
+        if (av.timing.fps >= 50.0 && av.timing.fps <= 65.0) coreFps = av.timing.fps;
         LOGI("AV info: %ux%u @ %.2f FPS, audio %.1f Hz",
              av.geometry.base_width, av.geometry.base_height,
              av.timing.fps, sampleRate);
     }
+    g_emu_tick_ns.store((int64_t)(1000000000.0 / coreFps), std::memory_order_relaxed);
     init_audio(sampleRate);
 
     if (g_hw_render.context_reset) {
@@ -1307,38 +1303,29 @@ RETRO_JNI(void, onDrawFrame)(JNIEnv*, jobject) {
         init_audio(g_core_sample_rate.load(std::memory_order_relaxed));
     }
 
+    // Always pace strictly by real wall-clock steady_clock matching core native FPS (1.0x speed).
+    // Prevents 2x fast movement/audio even if the device driver ignores eglSwapInterval or runs 90/120Hz.
     auto now = std::chrono::steady_clock::now();
-    float effSwapHz = (g_active_swap_interval > 0) ? (dispHz / (float)g_active_swap_interval) : dispHz;
-
-    int ticksToRun = 1;
-    if (target == 30 && effSwapHz >= 26.0f && effSwapHz <= 35.0f) {
-        // Exact 30Hz swap cadence: 2 PSP ticks per visual frame = 100% game speed, 33.3ms budget!
-        ticksToRun = 2;
-        g_clock_ready = false;
+    const int64_t tickNs = g_emu_tick_ns.load(std::memory_order_relaxed);
+    if (!g_clock_ready) {
+        g_last_tick_time = now;
         g_tick_accum_ns = 0;
-    } else if (effSwapHz >= 55.0f && effSwapHz <= 65.0f) {
-        // Native 60Hz cadence: always 1 tick per vsync to avoid jitter-induced skipped frames
-        ticksToRun = 1;
-        g_clock_ready = false;
-        g_tick_accum_ns = 0;
+        g_clock_ready = true;
     } else {
-        // 45Hz (on 90Hz panel) or unthrottled 90Hz/120Hz panel: exact steady-clock 59.94Hz tick accumulator
-        if (!g_clock_ready) {
-            g_last_tick_time = now;
-            g_tick_accum_ns = PSP_EMU_TICK_NS;
-            g_clock_ready = true;
-        } else {
-            int64_t dtNs = std::chrono::duration_cast<std::chrono::nanoseconds>(now - g_last_tick_time).count();
-            g_last_tick_time = now;
-            if (dtNs < 0) dtNs = 0;
-            if (dtNs > PSP_EMU_TICK_NS * 3) dtNs = PSP_EMU_TICK_NS * 3;
-            g_tick_accum_ns += dtNs;
-        }
-        ticksToRun = 0;
-        while (g_tick_accum_ns >= PSP_EMU_TICK_NS && ticksToRun < 2) {
-            g_tick_accum_ns -= PSP_EMU_TICK_NS;
-            ticksToRun++;
-        }
+        int64_t dtNs = std::chrono::duration_cast<std::chrono::nanoseconds>(now - g_last_tick_time).count();
+        g_last_tick_time = now;
+        if (dtNs < 0) dtNs = 0;
+        if (dtNs > tickNs * 3) dtNs = tickNs * 3;
+        g_tick_accum_ns += dtNs;
+        if (g_tick_accum_ns > tickNs * 2) g_tick_accum_ns = tickNs * 2;
+        if (g_tick_accum_ns < -tickNs) g_tick_accum_ns = -tickNs;
+    }
+
+    int maxTicks = (target == 45 && g_run_ms_ema <= 14.0) ? 2 : 1;
+    int ticksToRun = 0;
+    while (ticksToRun < maxTicks && g_tick_accum_ns >= (ticksToRun == 0 ? -3000000LL : 0LL)) {
+        g_tick_accum_ns -= tickNs;
+        ticksToRun++;
     }
 
     if (ticksToRun == 0) {
@@ -1368,13 +1355,9 @@ RETRO_JNI(void, onDrawFrame)(JNIEnv*, jobject) {
     if (sinceGovMs >= 1500) {
         int nextFs = g_gov_frameskip;
         if (target == 0 && g_base_auto_fs.load(std::memory_order_relaxed)) {
-            int floorFs = std::max(2, g_base_frameskip.load(std::memory_order_relaxed));
+            int floorFs = std::max(1, g_base_frameskip.load(std::memory_order_relaxed));
             if (g_run_ms_ema > 19.0 && g_gov_frameskip < 3) nextFs = 3;
             else if (g_run_ms_ema < 11.5 && g_gov_frameskip > floorFs) nextFs = floorFs;
-        } else if (target == 30) {
-            // Even in 30 FPS lock, escalate temporarily to 2 skips if a massive explosion spikes past 28ms/tick
-            if (g_run_ms_ema > 28.0 && g_gov_frameskip < 2) nextFs = 2;
-            else if (g_run_ms_ema < 18.0 && g_gov_frameskip > 1) nextFs = 1;
         }
         if (nextFs != g_gov_frameskip) {
             std::lock_guard<std::mutex> lock(g_mutex);
