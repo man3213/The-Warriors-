@@ -37,7 +37,7 @@ data class GraphicsSettings(
     val lazyTextureCaching: Boolean = true,
     val softwareSkinning: Boolean = true,
     val cacheIsoInRam: Boolean = false,
-    val showFps: Boolean = true,
+    val showFps: Boolean = false,
     val activeDriverName: String = DEFAULT_DRIVER_NAME,
     val showVirtualPad: Boolean = true,
     val padOpacity: Float = 0.72f,
@@ -156,7 +156,7 @@ class LauncherRepository(private val context: Context) {
             lazyTextureCaching = prefs[Keys.LAZY_TEX_CACHE] ?: true,
             softwareSkinning = prefs[Keys.SW_SKINNING] ?: true,
             cacheIsoInRam = prefs[Keys.CACHE_ISO] ?: false,
-            showFps = prefs[Keys.SHOW_FPS] ?: true,
+            showFps = false,
             activeDriverName = prefs[Keys.DRIVER] ?: GraphicsSettings.DEFAULT_DRIVER_NAME,
             showVirtualPad = prefs[Keys.VIRTUAL_PAD] ?: true,
             padOpacity = prefs[Keys.PAD_OPACITY] ?: 0.72f,
@@ -181,7 +181,7 @@ class LauncherRepository(private val context: Context) {
             p[Keys.LAZY_TEX_CACHE] = s.lazyTextureCaching
             p[Keys.SW_SKINNING] = s.softwareSkinning
             p[Keys.CACHE_ISO] = s.cacheIsoInRam
-            p[Keys.SHOW_FPS] = s.showFps
+            p[Keys.SHOW_FPS] = false
             p[Keys.DRIVER] = s.activeDriverName
             p[Keys.VIRTUAL_PAD] = s.showVirtualPad
             p[Keys.PAD_OPACITY] = s.padOpacity
@@ -204,10 +204,10 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
-    suspend fun saveInGameOverlays(showPad: Boolean, showFps: Boolean) {
+    suspend fun saveInGameOverlays(showPad: Boolean, @Suppress("UNUSED_PARAMETER") showFps: Boolean) {
         context.dataStore.edit { p ->
             p[Keys.VIRTUAL_PAD] = showPad
-            p[Keys.SHOW_FPS] = showFps
+            p[Keys.SHOW_FPS] = false
         }
     }
 

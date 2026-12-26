@@ -1376,26 +1376,26 @@ RETRO_JNI(void, onDrawFrame)(JNIEnv*, jobject) {
         present_cached_frame();
     }
 
-    // Adaptive crowded-scene frameskip governor (with 1.5s cooldown so PPSSPP never thrashes)
+    // Adaptive crowded-scene frameskip governor with smooth hysteresis to stabilize low-graphics FPS
     auto batchEnd = std::chrono::steady_clock::now();
     double runMs = std::chrono::duration<double, std::milli>(batchEnd - batchStart).count() / (double)std::max(1, ticksExecuted);
     if (runMs > 0.5 && runMs < 150.0) {
-        g_run_ms_ema = g_run_ms_ema * 0.85 + runMs * 0.15;
+        g_run_ms_ema = g_run_ms_ema * 0.90 + runMs * 0.10;
     }
     int64_t sinceGovMs = std::chrono::duration_cast<std::chrono::milliseconds>(batchEnd - g_last_gov_change).count();
-    if (sinceGovMs >= 1500) {
+    if (sinceGovMs >= 1000) {
         int nextFs = g_gov_frameskip;
-        if (target == 0 && g_base_auto_fs.load(std::memory_order_relaxed)) {
+        if ((target == 0 || target == 60) && g_base_auto_fs.load(std::memory_order_relaxed)) {
             int floorFs = std::max(1, g_base_frameskip.load(std::memory_order_relaxed));
-            if (g_run_ms_ema > 19.0 && g_gov_frameskip < 3) nextFs = 3;
-            else if (g_run_ms_ema < 11.5 && g_gov_frameskip > floorFs) nextFs = floorFs;
+            if (g_run_ms_ema > 18.0 && g_gov_frameskip < 3) nextFs = g_gov_frameskip + 1;
+            else if (g_run_ms_ema < 11.5 && g_gov_frameskip > floorFs) nextFs = g_gov_frameskip - 1;
         }
         if (nextFs != g_gov_frameskip) {
             std::lock_guard<std::mutex> lock(g_mutex);
             g_gov_frameskip = nextFs;
             set_core_var_resolved_locked("ppsspp_frameskip", std::to_string(nextFs));
             g_last_gov_change = batchEnd;
-            LOGI("Crowd governor adjusted frameskip=%d (ema=%.1fms, target=%d)", nextFs, g_run_ms_ema, target);
+            LOGI("Stability governor adjusted frameskip=%d (ema=%.1fms, target=%d)", nextFs, g_run_ms_ema, target);
         }
     }
 }

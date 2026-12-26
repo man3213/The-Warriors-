@@ -144,8 +144,6 @@ class EmulationActivity : ComponentActivity() {
     private var onMenuToggleRequested: (() -> Unit)? = null
     private var onInputPreviewUpdate: ((String) -> Unit)? = null
 
-    private var fpsLastRenderedCount = 0
-    private var fpsLastTimeNs = 0L
     private var displayManager: DisplayManager? = null
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {}
@@ -200,7 +198,6 @@ class EmulationActivity : ComponentActivity() {
         val lazyTexCache = intent.getBooleanExtra(EXTRA_LAZY_TEX_CACHE, true)
         val swSkinning = intent.getBooleanExtra(EXTRA_SW_SKINNING, true)
         val cacheIsoInRam = intent.getBooleanExtra(EXTRA_CACHE_ISO, false)
-        val initialShowFps = intent.getBooleanExtra(EXTRA_SHOW_FPS, true)
         val initialVirtualPad = intent.getBooleanExtra(EXTRA_VIRTUAL_PAD, true)
         val padOpacity = intent.getFloatExtra(EXTRA_PAD_OPACITY, 0.72f)
         val padScale = intent.getFloatExtra(EXTRA_PAD_SCALE, 1.0f)
@@ -232,10 +229,12 @@ class EmulationActivity : ComponentActivity() {
         if (canRunNative) {
             try {
                 engineRunning = true
+                val isLowGraphics = renderingMode.contains("skip", ignoreCase = true) || deviceTier == "LOW"
+                val effectiveResolution = if (renderingMode.contains("skip", ignoreCase = true)) "480x272" else resolution
                 // Size FBO tightly to selected internal resolution to prevent Mali TBDR bandwidth stalls
-                val (resW, resH) = parseResolution(resolution)
-                val fboW = resW.coerceAtMost(deviceProfile.recommendedFboWidth)
-                val fboH = resH.coerceAtMost(deviceProfile.recommendedFboHeight)
+                val (resW, resH) = parseResolution(effectiveResolution)
+                val fboW = if (isLowGraphics) 480 else resW.coerceAtMost(deviceProfile.recommendedFboWidth)
+                val fboH = if (isLowGraphics) 272 else resH.coerceAtMost(deviceProfile.recommendedFboHeight)
                 LibretroNative.setMaxFboSize(fboW, fboH)
                 LibretroNative.configure(
                     corePath = coreFile.absolutePath,
@@ -275,38 +274,40 @@ class EmulationActivity : ComponentActivity() {
                     "ppsspp_rendering_mode",
                     if (renderingMode.contains("skip", ignoreCase = true)) "nonbuffered" else "buffered"
                 )
-                LibretroNative.setCoreVar("ppsspp_internal_resolution", resolution)
+                LibretroNative.setCoreVar("ppsspp_internal_resolution", effectiveResolution)
                 LibretroNative.setCoreVar("ppsspp_frameskiptype", "number of frames")
                 LibretroNative.setCoreVar("ppsspp_frameskip", parsedBaseFs.toString())
                 LibretroNative.setCoreVar("ppsspp_auto_frameskip", if (isAutoFs || frameskip != "0") "enabled" else "disabled")
                 LibretroNative.setCoreVar("ppsspp_io_timing_method", "fast")
                 LibretroNative.setCoreVar("ppsspp_separate_io_thread", "enabled")
                 LibretroNative.setCoreVar("ppsspp_cache_iso", if (safeCacheIso) "enabled" else "disabled")
-                LibretroNative.setCoreVar("ppsspp_lazy_texture_caching", if (lazyTexCache) "enabled" else "disabled")
+                LibretroNative.setCoreVar("ppsspp_lazy_texture_caching", if (lazyTexCache || isLowGraphics) "enabled" else "disabled")
                 // Disabling retain_changed_textures avoids heavy Mali memory churn & micro-stutters
                 LibretroNative.setCoreVar("ppsspp_retain_changed_textures", "disabled")
                 // Skipping GPU readbacks prevents synchronous glReadPixels stalls on mobile TBDR GPUs
                 LibretroNative.setCoreVar("ppsspp_skip_gpu_readbacks", "skip")
-                LibretroNative.setCoreVar("ppsspp_disable_slow_framebuffer_effects", if (disableSlowEffects) "enabled" else "disabled")
+                LibretroNative.setCoreVar("ppsspp_disable_slow_framebuffer_effects", if (disableSlowEffects || isLowGraphics) "enabled" else "disabled")
                 LibretroNative.setCoreVar(
                     "ppsspp_lower_resolution_for_effects",
                     when {
-                        disableSlowEffects -> "aggressive"
+                        disableSlowEffects || isLowGraphics -> "aggressive"
                         deviceTier == "BALANCED" -> "balanced"
                         else -> "off"
                     }
                 )
                 LibretroNative.setCoreVar("ppsspp_block_transfer_gpu", "enabled")
                 LibretroNative.setCoreVar("ppsspp_unsafe_func_replacements", "enabled")
-                LibretroNative.setCoreVar("ppsspp_software_skinning", if (swSkinning) "enabled" else "disabled")
-                LibretroNative.setCoreVar("ppsspp_gpu_hardware_transform", if (hwTransform) "enabled" else "disabled")
-                LibretroNative.setCoreVar("ppsspp_vertex_cache", if (vertexCache) "enabled" else "disabled")
-                LibretroNative.setCoreVar("ppsspp_fast_memory", if (fastMemory) "enabled" else "disabled")
+                LibretroNative.setCoreVar("ppsspp_software_skinning", if (swSkinning || isLowGraphics) "enabled" else "disabled")
+                LibretroNative.setCoreVar("ppsspp_gpu_hardware_transform", if (hwTransform || isLowGraphics) "enabled" else "disabled")
+                LibretroNative.setCoreVar("ppsspp_vertex_cache", if (vertexCache || isLowGraphics) "enabled" else "disabled")
+                LibretroNative.setCoreVar("ppsspp_fast_memory", if (fastMemory || isLowGraphics) "enabled" else "disabled")
                 LibretroNative.setCoreVar("ppsspp_ignore_bad_memory_access", "enabled")
-                LibretroNative.setCoreVar("ppsspp_spline_quality", if (deviceTier == "HIGH") "medium" else "low")
-                LibretroNative.setCoreVar("ppsspp_texture_filtering", if (linearFilter) "auto" else "nearest")
+                LibretroNative.setCoreVar("ppsspp_enable_cheats", "disabled")
+                LibretroNative.setCoreVar("ppsspp_frame_duplication", if (isLowGraphics) "enabled" else "disabled")
+                LibretroNative.setCoreVar("ppsspp_spline_quality", if (deviceTier == "HIGH" && !isLowGraphics) "medium" else "low")
+                LibretroNative.setCoreVar("ppsspp_texture_filtering", if (linearFilter && !isLowGraphics) "auto" else "nearest")
                 LibretroNative.setCoreVar("ppsspp_texture_scaling_level", "off")
-                LibretroNative.setCoreVar("ppsspp_texture_anisotropic_filtering", if (deviceTier == "HIGH") "4x" else "off")
+                LibretroNative.setCoreVar("ppsspp_texture_anisotropic_filtering", if (deviceTier == "HIGH" && !isLowGraphics) "4x" else "off")
                 LibretroNative.setCoreVar("ppsspp_button_preference", "cross")
             } catch (t: Throwable) {
                 engineRunning = false
@@ -321,11 +322,9 @@ class EmulationActivity : ComponentActivity() {
         setContent {
             TheWarriorsPspTheme {
                 var showPad by remember { mutableStateOf(initialVirtualPad) }
-                var showFps by remember { mutableStateOf(initialShowFps) }
                 var targetFpsState by remember { mutableIntStateOf(initialTargetFps) }
                 var audioModeState by remember { mutableIntStateOf(initialAudioMode) }
                 var showMenu by remember { mutableStateOf(false) }
-                var currentFps by remember { mutableIntStateOf(0) }
                 var lastInputLabel by remember { mutableStateOf("Sentuh tombol atau gerakkan analog untuk menguji") }
 
                 menuIsOpen = showMenu
@@ -350,17 +349,18 @@ class EmulationActivity : ComponentActivity() {
                                     setEGLContextClientVersion(deviceProfile.glesMajor)
                                     preserveEGLContextOnPause = true
                                     // Hardware DPU upscales 720p backbuffer for free — slashes Mali bandwidth by ~60%
-                                    val useScaledSurface = resolution == "480x272" || deviceTier != "HIGH"
+                                    val useScaledSurface = resolution == "480x272" || renderingMode.contains("skip", ignoreCase = true) || deviceTier != "HIGH"
                                     if (useScaledSurface) {
                                         val dm = ctx.resources.displayMetrics
                                         val longSide = maxOf(dm.widthPixels, dm.heightPixels).coerceAtLeast(1)
                                         val shortSide = minOf(dm.widthPixels, dm.heightPixels).coerceAtLeast(1)
-                                        if (shortSide > 720) {
-                                            val targetH = 720
+                                        val capH = if (deviceTier == "LOW" || renderingMode.contains("skip", ignoreCase = true)) 544 else 720
+                                        if (shortSide > capH) {
+                                            val targetH = capH
                                             val targetW = ((longSide.toFloat() / shortSide.toFloat()) * targetH)
                                                 .roundToInt()
                                                 .let { if (it % 2 != 0) it + 1 else it }
-                                                .coerceIn(960, 1920)
+                                                .coerceIn(720, 1920)
                                             holder.setFixedSize(targetW, targetH)
                                         }
                                     }
@@ -404,21 +404,6 @@ class EmulationActivity : ComponentActivity() {
 
                                         override fun onDrawFrame(gl: GL10?) {
                                             LibretroNative.onDrawFrame()
-                                            val now = System.nanoTime()
-                                            val totalRendered = LibretroNative.getRenderedFrameCount()
-                                            if (fpsLastTimeNs == 0L) {
-                                                fpsLastTimeNs = now
-                                                fpsLastRenderedCount = totalRendered
-                                                return
-                                            }
-                                            val elapsed = now - fpsLastTimeNs
-                                            if (elapsed >= 1_000_000_000L) {
-                                                val deltaFrames = (totalRendered - fpsLastRenderedCount).coerceAtLeast(0)
-                                                val measured = (deltaFrames * 1_000_000_000L / elapsed).toInt()
-                                                fpsLastRenderedCount = totalRendered
-                                                fpsLastTimeNs = now
-                                                runOnUiThread { currentFps = measured }
-                                            }
                                         }
                                     })
                                     renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
@@ -505,53 +490,25 @@ class EmulationActivity : ComponentActivity() {
                         )
                     }
 
-                    // Top bar overlay: FPS & Menu button
-                    Row(
+                    // Top bar overlay: Menu button only (FPS overlay removed)
+                    IconButton(
+                        onClick = {
+                            if (engineRunning) LibretroNative.setPaused(true)
+                            showMenu = true
+                            menuIsOpen = true
+                        },
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .windowInsetsPadding(WindowInsets.safeDrawing)
-                            .padding(top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(top = 8.dp)
+                            .background(SubwayObsidian.copy(alpha = 0.78f), RoundedCornerShape(6.dp))
+                            .testTag("emulation_menu_button")
                     ) {
-                        if (showFps && engineRunning) {
-                            val fpsHealthy = when (targetFpsState) {
-                                45 -> currentFps >= 39
-                                else -> currentFps >= 50
-                            }
-                            val fpsLabel = when (targetFpsState) {
-                                45 -> "$currentFps/45 FPS"
-                                else -> "$currentFps FPS"
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = SubwayObsidian.copy(alpha = 0.78f),
-                                border = BorderStroke(1.dp, WarriorsCrimsonBorder)
-                            ) {
-                                Text(
-                                    text = fpsLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (fpsHealthy) StatusSuccess else WarriorsAmber,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = {
-                                if (engineRunning) LibretroNative.setPaused(true)
-                                showMenu = true
-                                menuIsOpen = true
-                            },
-                            modifier = Modifier
-                                .background(SubwayObsidian.copy(alpha = 0.78f), RoundedCornerShape(6.dp))
-                                .testTag("emulation_menu_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Menu,
-                                contentDescription = stringResource(R.string.cd_menu),
-                                tint = WarriorsCrimsonBright
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.Menu,
+                            contentDescription = stringResource(R.string.cd_menu),
+                            tint = WarriorsCrimsonBright
+                        )
                     }
 
                     if (showMenu) {
@@ -583,20 +540,10 @@ class EmulationActivity : ComponentActivity() {
                                             checked = showPad,
                                             onCheckedChange = {
                                                 showPad = it
-                                                lifecycleScope.launch { repo.saveInGameOverlays(it, showFps) }
+                                                lifecycleScope.launch { repo.saveInGameOverlays(it, false) }
                                             }
                                         )
                                         Text("Tampilkan Tombol Sentuh", color = BoneTextPrimary)
-                                    }
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Checkbox(
-                                            checked = showFps,
-                                            onCheckedChange = {
-                                                showFps = it
-                                                lifecycleScope.launch { repo.saveInGameOverlays(showPad, it) }
-                                            }
-                                        )
-                                        Text("Tampilkan FPS Overlay", color = BoneTextPrimary)
                                     }
                                     Text(
                                         text = "Target FPS:",

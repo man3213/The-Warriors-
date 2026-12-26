@@ -50,7 +50,7 @@ data class DeviceHardwareProfile(
                 lazyTextureCaching = true,
                 softwareSkinning = true,
                 cacheIsoInRam = false,
-                showFps = true,
+                showFps = false,
                 audioMode = LibretroNative.AUDIO_MODE_STABLE
             )
             DeviceTier.BALANCED -> current.copy(
@@ -66,7 +66,7 @@ data class DeviceHardwareProfile(
                 lazyTextureCaching = true,
                 softwareSkinning = true,
                 cacheIsoInRam = totalRamGb >= 5.5f,
-                showFps = true,
+                showFps = false,
                 audioMode = LibretroNative.AUDIO_MODE_BALANCED
             )
             DeviceTier.HIGH -> current.copy(
@@ -82,7 +82,7 @@ data class DeviceHardwareProfile(
                 lazyTextureCaching = true,
                 softwareSkinning = true,
                 cacheIsoInRam = true,
-                showFps = true,
+                showFps = false,
                 audioMode = LibretroNative.AUDIO_MODE_LOW
             )
         }

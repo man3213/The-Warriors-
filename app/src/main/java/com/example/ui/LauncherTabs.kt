@@ -951,12 +951,6 @@ fun GraphicsTab(
                     checked = settings.cacheIsoInRam,
                     onCheckedChange = { onSave(settings.copy(cacheIsoInRam = it)) }
                 )
-                SettingSwitchRow(
-                    title = "Tampilkan FPS Overlay",
-                    subtitle = "Pantau kestabilan frame rate di layar saat bermain.",
-                    checked = settings.showFps,
-                    onCheckedChange = { onSave(settings.copy(showFps = it)) }
-                )
             }
         }
 

@@ -81,12 +81,14 @@ fun VirtualPadOverlay(
     val clampedOpacity = opacity.coerceIn(0.25f, 1.0f)
     val clampedScale = scale.coerceIn(0.75f, 1.25f)
 
-    val faceSize = (54f * clampedScale).coerceAtLeast(48f).dp
-    val dpadTotalSize = (146f * clampedScale).coerceAtLeast(124f).dp
-    val analogSize = (104f * clampedScale).coerceAtLeast(86f).dp
-    val shoulderWidth = (92f * clampedScale).coerceAtLeast(72f).dp
-    val sideInset = 34.dp
-    val bottomInset = 18.dp
+    val faceSize = (68f * clampedScale).coerceAtLeast(56f).dp
+    val dpadTotalSize = (168f * clampedScale).coerceAtLeast(138f).dp
+    val analogSize = (118f * clampedScale).coerceAtLeast(94f).dp
+    val shoulderWidth = (106f * clampedScale).coerceAtLeast(80f).dp
+    val shoulderHeight = (54f * clampedScale).coerceAtLeast(48f).dp
+    val pillWidth = (76f * clampedScale).coerceAtLeast(64f).dp
+    val sideInset = 22.dp
+    val bottomInset = 14.dp
 
     Box(
         modifier = modifier
@@ -105,6 +107,7 @@ fun VirtualPadOverlay(
                 label = "L",
                 id = LibretroNative.BTN_L,
                 width = shoulderWidth,
+                height = shoulderHeight,
                 isLeft = true,
                 hapticEnabled = hapticEnabled,
                 onButton = onButton,
@@ -113,7 +116,7 @@ fun VirtualPadOverlay(
             PpssppPillButton(
                 label = "SELECT",
                 id = LibretroNative.BTN_SELECT,
-                width = 68.dp,
+                width = pillWidth,
                 hapticEnabled = hapticEnabled,
                 onButton = onButton,
                 modifier = Modifier.testTag("vpad_select")
@@ -129,7 +132,7 @@ fun VirtualPadOverlay(
             PpssppPillButton(
                 label = "START",
                 id = LibretroNative.BTN_START,
-                width = 68.dp,
+                width = pillWidth,
                 hapticEnabled = hapticEnabled,
                 onButton = onButton,
                 modifier = Modifier.testTag("vpad_start")
@@ -138,6 +141,7 @@ fun VirtualPadOverlay(
                 label = "R",
                 id = LibretroNative.BTN_R,
                 width = shoulderWidth,
+                height = shoulderHeight,
                 isLeft = false,
                 hapticEnabled = hapticEnabled,
                 onButton = onButton,
@@ -149,9 +153,9 @@ fun VirtualPadOverlay(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(bottom = bottomInset, start = 4.dp),
+                .padding(bottom = bottomInset, start = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PpssppCrossDpad(
                 size = dpadTotalSize,
@@ -166,58 +170,16 @@ fun VirtualPadOverlay(
             )
         }
 
-        // Bottom-right (inset inward): Authentic PPSSPP translucent circle face diamond
-        Box(
+        // Bottom-right: Enlarged unified multi-touch face diamond (supports △+✕, □+○, etc.)
+        PpssppFaceDiamond(
+            buttonSize = faceSize,
+            hapticEnabled = hapticEnabled,
+            onButton = onButton,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(bottom = bottomInset + 6.dp, end = 4.dp)
-                .size(faceSize * 2.95f)
-        ) {
-            PpssppFaceButton(
-                label = "△",
-                id = LibretroNative.BTN_TRIANGLE,
-                size = faceSize,
-                tint = PspTriangle,
-                hapticEnabled = hapticEnabled,
-                onButton = onButton,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .testTag("vpad_triangle")
-            )
-            PpssppFaceButton(
-                label = "□",
-                id = LibretroNative.BTN_SQUARE,
-                size = faceSize,
-                tint = PspSquare,
-                hapticEnabled = hapticEnabled,
-                onButton = onButton,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .testTag("vpad_square")
-            )
-            PpssppFaceButton(
-                label = "○",
-                id = LibretroNative.BTN_CIRCLE,
-                size = faceSize,
-                tint = PspCircle,
-                hapticEnabled = hapticEnabled,
-                onButton = onButton,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .testTag("vpad_circle")
-            )
-            PpssppFaceButton(
-                label = "✕",
-                id = LibretroNative.BTN_CROSS,
-                size = faceSize,
-                tint = PspCross,
-                hapticEnabled = hapticEnabled,
-                onButton = onButton,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .testTag("vpad_cross")
-            )
-        }
+                .padding(bottom = bottomInset + 2.dp, end = 2.dp)
+                .testTag("vpad_face_diamond")
+        )
     }
 }
 
@@ -227,6 +189,7 @@ private fun PpssppShoulderButton(
     label: String,
     id: Int,
     width: Dp,
+    height: Dp,
     isLeft: Boolean,
     hapticEnabled: Boolean,
     onButton: (Int, Boolean) -> Unit,
@@ -236,15 +199,15 @@ private fun PpssppShoulderButton(
     var activePointerId by remember { mutableIntStateOf(MotionEvent.INVALID_POINTER_ID) }
     val haptics = LocalHapticFeedback.current
     val shape = if (isLeft) {
-        RoundedCornerShape(topStart = 20.dp, topEnd = 10.dp, bottomStart = 8.dp, bottomEnd = 18.dp)
+        RoundedCornerShape(topStart = 22.dp, topEnd = 10.dp, bottomStart = 8.dp, bottomEnd = 20.dp)
     } else {
-        RoundedCornerShape(topStart = 10.dp, topEnd = 20.dp, bottomStart = 18.dp, bottomEnd = 8.dp)
+        RoundedCornerShape(topStart = 10.dp, topEnd = 22.dp, bottomStart = 20.dp, bottomEnd = 8.dp)
     }
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(width, 48.dp)
+            .size(width, height)
             .clip(shape)
             .background(if (pressed) PpssppFillPressed else PpssppFillIdle)
             .border(
@@ -283,7 +246,7 @@ private fun PpssppShoulderButton(
         Text(
             text = label,
             color = if (pressed) PpssppGlyphPressed else PpssppGlyphIdle,
-            fontSize = 15.sp,
+            fontSize = 18.sp,
             fontWeight = FontWeight.Bold
         )
     }
@@ -339,7 +302,7 @@ private fun PpssppPillButton(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(width, 30.dp)
+                .size(width, 32.dp)
                 .clip(RoundedCornerShape(50))
                 .background(if (pressed) PpssppFillPressed else PpssppFillIdle)
                 .border(
@@ -351,7 +314,7 @@ private fun PpssppPillButton(
             Text(
                 text = label,
                 color = if (pressed) PpssppGlyphPressed else PpssppGlyphIdle,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.6.sp
             )
@@ -359,64 +322,174 @@ private fun PpssppPillButton(
     }
 }
 
+/**
+ * Unified multi-touch face diamond supporting 2+ simultaneous touches (e.g., △ + ✕, □ + ○)
+ * as well as single-thumb straddling between adjacent buttons.
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun PpssppFaceButton(
-    label: String,
-    id: Int,
-    size: Dp,
-    tint: Color,
+private fun PpssppFaceDiamond(
+    buttonSize: Dp,
     hapticEnabled: Boolean,
     onButton: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var pressed by remember { mutableStateOf(false) }
-    var activePointerId by remember { mutableIntStateOf(MotionEvent.INVALID_POINTER_ID) }
     val haptics = LocalHapticFeedback.current
+    val containerSize = buttonSize * 2.75f
+    var boxSizePx by remember { mutableFloatStateOf(0f) }
 
+    var triPressed by remember { mutableStateOf(false) }
+    var sqPressed by remember { mutableStateOf(false) }
+    var cirPressed by remember { mutableStateOf(false) }
+    var crsPressed by remember { mutableStateOf(false) }
+
+    fun applyState(newTri: Boolean, newSq: Boolean, newCir: Boolean, newCrs: Boolean) {
+        var anyNewlyPressed = false
+        if (newTri != triPressed) {
+            triPressed = newTri
+            onButton(LibretroNative.BTN_TRIANGLE, newTri)
+            if (newTri) anyNewlyPressed = true
+        }
+        if (newSq != sqPressed) {
+            sqPressed = newSq
+            onButton(LibretroNative.BTN_SQUARE, newSq)
+            if (newSq) anyNewlyPressed = true
+        }
+        if (newCir != cirPressed) {
+            cirPressed = newCir
+            onButton(LibretroNative.BTN_CIRCLE, newCir)
+            if (newCir) anyNewlyPressed = true
+        }
+        if (newCrs != crsPressed) {
+            crsPressed = newCrs
+            onButton(LibretroNative.BTN_CROSS, newCrs)
+            if (newCrs) anyNewlyPressed = true
+        }
+        if (hapticEnabled && anyNewlyPressed) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    fun evaluatePointers(event: MotionEvent) {
+        val action = event.actionMasked
+        if (action == MotionEvent.ACTION_CANCEL) {
+            applyState(false, false, false, false)
+            return
+        }
+        val s = if (boxSizePx > 0f) boxSizePx else return
+        val btnPx = s / 2.75f
+        val halfBtn = btnPx / 2f
+        val hitRadiusSq = (btnPx * 0.72f).let { it * it }
+
+        val triCx = s / 2f
+        val triCy = halfBtn
+        val sqCx = halfBtn
+        val sqCy = s / 2f
+        val cirCx = s - halfBtn
+        val cirCy = s / 2f
+        val crsCx = s / 2f
+        val crsCy = s - halfBtn
+
+        val liftedIndex = if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
+            event.actionIndex
+        } else {
+            -1
+        }
+
+        var nTri = false
+        var nSq = false
+        var nCir = false
+        var nCrs = false
+        for (i in 0 until event.pointerCount) {
+            if (i == liftedIndex) continue
+            val px = event.getX(i)
+            val py = event.getY(i)
+            val dTri = (px - triCx) * (px - triCx) + (py - triCy) * (py - triCy)
+            val dSq = (px - sqCx) * (px - sqCx) + (py - sqCy) * (py - sqCy)
+            val dCir = (px - cirCx) * (px - cirCx) + (py - cirCy) * (py - cirCy)
+            val dCrs = (px - crsCx) * (px - crsCx) + (py - crsCy) * (py - crsCy)
+            if (dTri <= hitRadiusSq) nTri = true
+            if (dSq <= hitRadiusSq) nSq = true
+            if (dCir <= hitRadiusSq) nCir = true
+            if (dCrs <= hitRadiusSq) nCrs = true
+        }
+        applyState(nTri, nSq, nCir, nCrs)
+    }
+
+    Box(
+        modifier = modifier
+            .size(containerSize)
+            .onSizeChanged { measured ->
+                boxSizePx = minOf(measured.width, measured.height).toFloat()
+            }
+            .pointerInteropFilter { event ->
+                evaluatePointers(event)
+                true
+            }
+    ) {
+        PpssppFaceButtonVisual(
+            label = "△",
+            size = buttonSize,
+            tint = PspTriangle,
+            pressed = triPressed,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .testTag("vpad_triangle")
+        )
+        PpssppFaceButtonVisual(
+            label = "□",
+            size = buttonSize,
+            tint = PspSquare,
+            pressed = sqPressed,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .testTag("vpad_square")
+        )
+        PpssppFaceButtonVisual(
+            label = "○",
+            size = buttonSize,
+            tint = PspCircle,
+            pressed = cirPressed,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .testTag("vpad_circle")
+        )
+        PpssppFaceButtonVisual(
+            label = "✕",
+            size = buttonSize,
+            tint = PspCross,
+            pressed = crsPressed,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .testTag("vpad_cross")
+        )
+    }
+}
+
+@Composable
+private fun PpssppFaceButtonVisual(
+    label: String,
+    size: Dp,
+    tint: Color,
+    pressed: Boolean,
+    modifier: Modifier = Modifier
+) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (pressed) tint.copy(alpha = 0.68f) else PpssppFillIdle)
+            .background(if (pressed) tint.copy(alpha = 0.72f) else PpssppFillIdle)
             .border(
-                width = if (pressed) 2.2.dp else 1.6.dp,
+                width = if (pressed) 2.5.dp else 1.8.dp,
                 color = if (pressed) PpssppStrokePressed else PpssppStrokeIdle,
                 shape = CircleShape
             )
-            .pointerInteropFilter { event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                        if (activePointerId == MotionEvent.INVALID_POINTER_ID) {
-                            activePointerId = event.getPointerId(event.actionIndex)
-                            pressed = true
-                            onButton(id, true)
-                            if (hapticEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                        if (event.getPointerId(event.actionIndex) == activePointerId) {
-                            activePointerId = MotionEvent.INVALID_POINTER_ID
-                            pressed = false
-                            onButton(id, false)
-                        }
-                    }
-                    MotionEvent.ACTION_CANCEL -> {
-                        if (activePointerId != MotionEvent.INVALID_POINTER_ID) {
-                            activePointerId = MotionEvent.INVALID_POINTER_ID
-                            pressed = false
-                            onButton(id, false)
-                        }
-                    }
-                }
-                true
-            }
     ) {
         Text(
             text = label,
-            color = if (pressed) PpssppStrokePressed else tint.copy(alpha = 0.92f),
-            fontSize = 20.sp,
+            color = if (pressed) PpssppGlyphPressed else tint.copy(alpha = 0.95f),
+            fontSize = 25.sp,
             fontWeight = FontWeight.Bold
         )
     }
