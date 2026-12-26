@@ -139,7 +139,7 @@ class EmulationActivity : ComponentActivity() {
     private var activeSurfaceHolder: SurfaceHolder? = null
     private var engineRunning = false
     private var menuIsOpen = false
-    private var activeTargetFps = 0
+    private var activeTargetFps = 30
     private var activeDisplayHz = 60f
     private var onMenuToggleRequested: (() -> Unit)? = null
     private var onInputPreviewUpdate: ((String) -> Unit)? = null
@@ -175,9 +175,7 @@ class EmulationActivity : ComponentActivity() {
         val gameTitle = intent.getStringExtra(EXTRA_GAME_TITLE) ?: "PSP Game"
         val resolution = intent.getStringExtra(EXTRA_RESOLUTION) ?: "480x272"
         val frameskip = intent.getStringExtra(EXTRA_FRAMESKIP) ?: "auto"
-        val initialTargetFps = intent.getIntExtra(EXTRA_TARGET_FPS, 0).let {
-            if (it in setOf(0, 45, 60)) it else 0
-        }
+        val initialTargetFps = 30
         val initialAudioMode = intent.getIntExtra(EXTRA_AUDIO_MODE, LibretroNative.AUDIO_MODE_BALANCED).coerceIn(0, 2)
         activeTargetFps = initialTargetFps
         displayManager = getSystemService(DisplayManager::class.java)
@@ -252,8 +250,8 @@ class EmulationActivity : ComponentActivity() {
                     deviceProfile.totalRamGb >= 5.0f &&
                     gameSizeBytes in 1L..(1400L * 1024L * 1024L)
 
-                LibretroNative.setBaseFrameskip(parsedBaseFs, isAutoFs || frameskip != "0")
-                LibretroNative.setTargetFps(initialTargetFps, activeDisplayHz)
+                LibretroNative.setBaseFrameskip(0, false)
+                LibretroNative.setTargetFps(30, activeDisplayHz)
                 LibretroNative.setAudioMode(initialAudioMode)
                 LibretroNative.setCoreVar("ppsspp_cpu_core", "jit")
                 LibretroNative.setCoreVar("ppsspp_locked_cpu_speed", "off")
@@ -277,8 +275,8 @@ class EmulationActivity : ComponentActivity() {
                 )
                 LibretroNative.setCoreVar("ppsspp_internal_resolution", resolution)
                 LibretroNative.setCoreVar("ppsspp_frameskiptype", "number of frames")
-                LibretroNative.setCoreVar("ppsspp_frameskip", parsedBaseFs.toString())
-                LibretroNative.setCoreVar("ppsspp_auto_frameskip", if (isAutoFs || frameskip != "0") "enabled" else "disabled")
+                LibretroNative.setCoreVar("ppsspp_frameskip", "0")
+                LibretroNative.setCoreVar("ppsspp_auto_frameskip", "disabled")
                 LibretroNative.setCoreVar("ppsspp_io_timing_method", "fast")
                 LibretroNative.setCoreVar("ppsspp_separate_io_thread", "enabled")
                 LibretroNative.setCoreVar("ppsspp_cache_iso", if (safeCacheIso) "enabled" else "disabled")
@@ -322,7 +320,6 @@ class EmulationActivity : ComponentActivity() {
             TheWarriorsPspTheme {
                 var showPad by remember { mutableStateOf(initialVirtualPad) }
                 var showFps by remember { mutableStateOf(initialShowFps) }
-                var targetFpsState by remember { mutableIntStateOf(initialTargetFps) }
                 var audioModeState by remember { mutableIntStateOf(initialAudioMode) }
                 var showMenu by remember { mutableStateOf(false) }
                 var currentFps by remember { mutableIntStateOf(0) }
@@ -515,14 +512,8 @@ class EmulationActivity : ComponentActivity() {
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         if (showFps && engineRunning) {
-                            val fpsHealthy = when (targetFpsState) {
-                                45 -> currentFps >= 39
-                                else -> currentFps >= 50
-                            }
-                            val fpsLabel = when (targetFpsState) {
-                                45 -> "$currentFps/45 FPS"
-                                else -> "$currentFps FPS"
-                            }
+                            val fpsHealthy = currentFps >= 26
+                            val fpsLabel = "$currentFps/30 FPS"
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
                                 color = SubwayObsidian.copy(alpha = 0.78f),
@@ -598,31 +589,27 @@ class EmulationActivity : ComponentActivity() {
                                         )
                                         Text("Tampilkan FPS Overlay", color = BoneTextPrimary)
                                     }
-                                    Text(
-                                        text = "Target FPS:",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = WarriorsAmber,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        listOf(0 to "Auto", 45 to "45", 60 to "60").forEach { (fps, label) ->
-                                            FilterChip(
-                                                selected = targetFpsState == fps,
-                                                onClick = {
-                                                    targetFpsState = fps
-                                                    activeTargetFps = fps
-                                                    activeDisplayHz = lockDisplayToTargetHz(fps)
-                                                    activeSurfaceHolder?.let { applySurfaceFrameRate(it, fps) }
-                                                    if (engineRunning) {
-                                                        LibretroNative.setTargetFps(fps, activeDisplayHz)
-                                                    }
-                                                    lifecycleScope.launch {
-                                                        repo.saveTargetFps(fps)
-                                                    }
-                                                },
-                                                label = { Text(label) },
-                                                colors = chipColors,
-                                                modifier = Modifier.testTag("ingame_fps_$fps")
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.padding(vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = "Target FPS:",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = WarriorsAmber,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = WarriorsCrimsonContainer,
+                                            border = BorderStroke(1.dp, WarriorsCrimsonBorder)
+                                        ) {
+                                            Text(
+                                                text = "Dikunci 30 FPS (Bawaan PSP)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = WarriorsCrimsonBright,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
                                         }
                                     }
@@ -851,9 +838,8 @@ class EmulationActivity : ComponentActivity() {
     private fun applySurfaceFrameRate(holder: SurfaceHolder, targetFps: Int) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
-                val desiredRate = if (targetFps == 45) 45f else 60f
                 holder.surface.setFrameRate(
-                    desiredRate,
+                    30f,
                     Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE
                 )
             } catch (_: Throwable) {}
@@ -871,13 +857,8 @@ class EmulationActivity : ComponentActivity() {
                 resolvedHz = curMode.refreshRate
                 val sameResModes = disp.supportedModes
                     .filter { it.physicalWidth == curMode.physicalWidth && it.physicalHeight == curMode.physicalHeight }
-                val desiredMode = if (targetFps == 45) {
-                    // Prefer 90Hz for exact 2:1 45 FPS cadence, else fall back to closest 60Hz
-                    sameResModes.firstOrNull { it.refreshRate in 85f..95f }
-                        ?: sameResModes.minByOrNull { abs(it.refreshRate - 60f) }
-                } else {
-                    sameResModes.minByOrNull { abs(it.refreshRate - 60f) }
-                }
+                // Prefer 60Hz for clean exact 2:1 integer divisor at locked 30 FPS
+                val desiredMode = sameResModes.minByOrNull { abs(it.refreshRate - 60f) }
                 if (desiredMode != null) {
                     lp.preferredDisplayModeId = desiredMode.modeId
                     lp.preferredRefreshRate = desiredMode.refreshRate

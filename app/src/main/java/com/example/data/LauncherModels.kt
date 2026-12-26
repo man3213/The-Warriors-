@@ -26,7 +26,7 @@ private val Context.dataStore by preferencesDataStore("the_warriors_psp_prefs")
 data class GraphicsSettings(
     val resolution: String = "480x272", // Default 1x smooth + bisa dinaikkan ke 2x HD / 3x FHD di tab Grafik
     val frameskip: String = "auto",     // "0", "1", "2", "auto"
-    val targetFps: Int = 0,             // 0=Auto (Normal), 45, 60
+    val targetFps: Int = 30,            // Dikunci 30 FPS (bawaan The Warriors PSP)
     val aspectMode: Int = 0,            // 0=16:9 PSP, 1=4:3, 2=Full
     val renderingMode: String = "Buffered rendering",
     val linearFilter: Boolean = true,
@@ -145,7 +145,7 @@ class LauncherRepository(private val context: Context) {
         GraphicsSettings(
             resolution = prefs[Keys.RESOLUTION] ?: "480x272",
             frameskip = prefs[Keys.FRAMESKIP] ?: "auto",
-            targetFps = (prefs[Keys.TARGET_FPS] ?: 0).let { if (it in setOf(0, 45, 60)) it else 0 },
+            targetFps = 30,
             aspectMode = prefs[Keys.ASPECT] ?: 0,
             renderingMode = prefs[Keys.RENDERING_MODE] ?: "Buffered rendering",
             linearFilter = prefs[Keys.FILTER] ?: true,
@@ -170,7 +170,7 @@ class LauncherRepository(private val context: Context) {
         context.dataStore.edit { p ->
             p[Keys.RESOLUTION] = s.resolution
             p[Keys.FRAMESKIP] = s.frameskip
-            p[Keys.TARGET_FPS] = if (s.targetFps in setOf(0, 45, 60)) s.targetFps else 0
+            p[Keys.TARGET_FPS] = 30
             p[Keys.ASPECT] = s.aspectMode
             p[Keys.RENDERING_MODE] = s.renderingMode
             p[Keys.FILTER] = s.linearFilter
@@ -191,10 +191,9 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
-    suspend fun saveTargetFps(targetFps: Int) {
-        val safe = if (targetFps in setOf(0, 45, 60)) targetFps else 0
+    suspend fun saveTargetFps(@Suppress("UNUSED_PARAMETER") targetFps: Int) {
         context.dataStore.edit { p ->
-            p[Keys.TARGET_FPS] = safe
+            p[Keys.TARGET_FPS] = 30
         }
     }
 
